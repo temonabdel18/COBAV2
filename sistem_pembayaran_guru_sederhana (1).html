@@ -1,0 +1,93 @@
+<!-- ... existing code ... -->
+    const monthList = [
+      { id: 'Jan', label: 'Jan' }, { id: 'Feb', label: 'Feb' }, { id: 'Mar', label: 'Mar' },
+      { id: 'Apr', label: 'Apr' }, { id: 'Mei', label: 'Mei' }, { id: 'Jun', label: 'Jun' },
+      { id: 'Jul', label: 'Jul' }, { id: 'Agu', label: 'Agu' }, { id: 'Sep', label: 'Sep' },
+      { id: 'Okt', label: 'Okt' }, { id: 'Nov', label: 'Nov' }, { id: 'Des', label: 'Des' }
+    ];
+
+    function App() {
+      const currentYear = new Date().getFullYear().toString();
+      
+      // --- PENGATURAN LINK PUBLIK (LEBIH PENDEK & RAPI) ---
+      const urlParams = new URLSearchParams(window.location.search);
+      const publicId = urlParams.get('p'); // Hanya mengambil ID (p)
+      const isPublic = !!publicId;
+      
+      // Susun ulang URL lengkap rahasia berdasarkan ID publik
+      const initialUrl = isPublic ? `https://script.google.com/macros/s/${publicId}/exec` : (localStorage.getItem('G_SHEETS_URL') || '');
+
+      const [isPublicView] = useState(isPublic);
+      const [isLoading, setIsLoading] = useState(false);
+      const [activeTab, setActiveTab] = useState(isPublicView ? 'details' : 'payment');
+<!-- ... existing code ... -->
+      const handleExpenseSubmit = async (e) => {
+<!-- ... existing code ... -->
+      };
+
+      // --- LOGIKA GENERATOR LINK PENDEK ---
+      const generatePublicLink = () => {
+        if (!scriptUrl) return '';
+        // Ekstrak hanya ID dari URL panjang Google
+        const match = scriptUrl.match(/\/macros\/s\/([a-zA-Z0-9_-]+)/);
+        const scriptId = match ? match[1] : '';
+        
+        let baseUrl = window.location.origin + window.location.pathname;
+        // Pencegahan agar pengguna tidak membagikan link saat di mode pratinjau (blob/sandbox)
+        if (baseUrl.startsWith('blob:') || baseUrl.includes('sandbox') || baseUrl.includes('webcontainer')) {
+          return "[UJI COBA] Anda harus mengupload web ini ke Netlify/Tiiny.host dulu";
+        }
+        
+        return scriptId ? `${baseUrl}?p=${scriptId}` : baseUrl;
+      };
+
+      // --- LOGIKA BUKTI / STRUK (HTML2CANVAS) ---
+      const handleShareReceipt = async () => {
+        if (!receiptRef.current || !receiptData) return;
+        const btn = document.getElementById('btn-share');
+        const btnClose = document.getElementById('btn-close');
+        
+        if (btn) btn.style.display = 'none';
+        if (btnClose) btnClose.style.display = 'none';
+        
+        try {
+          const canvas = await html2canvas(receiptRef.current, { scale: 2, backgroundColor: null });
+          const imageData = canvas.toDataURL('image/png');
+          
+          if (btn) btn.style.display = 'flex';
+          if (btnClose) btnClose.style.display = 'block';
+
+          const res = await fetch(imageData);
+          const blob = await res.blob();
+          const file = new File([blob], `Struk_${receiptData.teacher.name.replace(/\s+/g, '_')}.png`, { type: 'image/png' });
+
+          const publicLink = generatePublicLink();
+          const messageText = `Bukti Pembayaran Iuran a.n *${receiptData.teacher.name}*\n\nCek transparansi kas & rincian pembayaran di sini:\n${publicLink}`;
+
+          if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              files: [file],
+              title: 'Bukti Pembayaran Iuran',
+              text: messageText,
+            });
+            showToast('Membuka menu bagikan...');
+          } else {
+            const link = document.createElement('a');
+            link.download = file.name;
+            link.href = imageData;
+            link.click();
+            
+            // Auto copy teks ke clipboard jika memakai laptop
+            navigator.clipboard.writeText(messageText);
+            showToast('Struk diunduh & Teks disalin! Silakan kirim manual via WA.');
+          }
+        } catch (error) {
+          console.error(error);
+          showToast('Gagal memproses gambar.', 'error');
+          if (btn) btn.style.display = 'flex';
+          if (btnClose) btnClose.style.display = 'block';
+        }
+      };
+
+      // --- RENDER REKAP & LOGIKA CENTANG BULAN ---
+<!-- ... existing code ... -->
